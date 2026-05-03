@@ -21,6 +21,7 @@ import {
   resolveWhatsAppCommandAuthorized,
   resolveWhatsAppInboundPolicy,
 } from "../../inbound-policy.js";
+import { handlePassiveTaskMessage } from "../../passive-tasks/passive-task-router.js";
 import { newConnectionId } from "../../reconnect.js";
 import { formatError } from "../../session.js";
 import {
@@ -452,6 +453,19 @@ export async function processMessage(params: {
     updateLastRoute: updateLastRouteInBackground,
     warn: params.replyLogger.warn.bind(params.replyLogger),
   });
+
+  const passiveTaskResult = await handlePassiveTaskMessage({
+    text: msgForAgent.body,
+    senderId: getPrimaryIdentityId(sender) ?? sender.e164 ?? params.msg.from,
+    sessionKey: params.route.sessionKey,
+  });
+  if (passiveTaskResult.handled) {
+    await params.msg.reply(passiveTaskResult.replyText);
+    params.rememberSentText(passiveTaskResult.replyText, {
+      logVerboseMessage: true,
+    });
+    return true;
+  }
 
   const turnResult = await runInboundReplyTurn({
     channel: "whatsapp",
